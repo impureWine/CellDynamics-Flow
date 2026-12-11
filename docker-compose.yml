@@ -1,0 +1,22 @@
+services:
+  api:
+    build: .
+    image: celldynamics-flow:local
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/api/v1/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 8
+  ui:
+    image: celldynamics-flow:local
+    pull_policy: never
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      CELLFLOW_API_URL: http://api:8000
+    command: ["streamlit", "run", "app/ui.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+    ports:
+      - "8501:8501"

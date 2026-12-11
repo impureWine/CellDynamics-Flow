@@ -1,0 +1,15 @@
+.stApp { background-color: #F8FAFC; color: #0F172A; }
+#MainMenu, footer, [data-testid="stToolbarActions"] { visibility: hidden; }
+[data-testid="stSidebar"] { background: #fff; border-right: 1px solid #E2E8F0; }
+[data-testid="stSidebar"] h2 { font-size: 1.12rem; }
+.block-container { padding: 2.6rem 2rem 1.8rem; max-width: 1800px; }
+.stApp h1 { font-size: clamp(1.65rem, 2.5vw, 2.3rem); letter-spacing: -.035em; }
+.stApp h3 { font-size: 1.04rem; letter-spacing: -.015em; }
+.clean-card, [data-testid="stVerticalBlockBorderWrapper"]:has([data-testid="stSlider"]), [data-testid="stVerticalBlockBorderWrapper"] {
+  background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;
+}
+.clean-card { padding: .8rem 1rem; height: 100%; }
+.clean-card span { font: 500 .78rem/1.4 Inter, sans-serif; color: #475569; }
+.clean-card strong { display: block; font: 600 1.55rem/1.35 Inter, sans-serif; font-variant-numeric: tabular-nums; }
+[data-testid="stVerticalBlockBorderWrapper"]:has([data-testid="stSlider"]) { padding: .85rem 1.2rem .25rem; }
+@media (max-width: 760px) { .block-container { padding: 3rem .85rem 1rem; } }
