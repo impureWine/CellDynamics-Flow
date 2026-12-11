@@ -1,0 +1,16 @@
+scanpy>=1.10,<2
+anndata>=0.10,<1
+torch>=2.2,<3
+scikit-learn>=1.4,<2
+scipy>=1.12,<2
+fastapi>=0.110,<1
+uvicorn>=0.27,<1
+streamlit>=1.32,<2
+plotly>=5.19,<7
+pydantic>=2.6,<3
+pyyaml>=6,<7
+matplotlib>=3.8,<4
+seaborn>=0.13,<1
+pytest>=8,<10
+numpy>=1.26,<3
+pandas>=2.1,<4
