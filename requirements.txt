@@ -14,3 +14,4 @@ seaborn>=0.13,<1
 pytest>=8,<10
 numpy>=1.26,<3
 pandas>=2.1,<4
+igraph>=0.11,<2
