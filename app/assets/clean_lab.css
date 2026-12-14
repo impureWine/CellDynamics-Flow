@@ -1,29 +1,62 @@
-.stApp {
+:root {
+  --lab-ground: #F8FAFC;
   --lab-ink: #0F172A;
   --lab-muted: #475569;
   --lab-surface: #FFFFFF;
+  --lab-control: #EAF2F8;
   --lab-border: #E2E8F0;
-  background: #F8FAFC;
+  --lab-scheme: light;
+}
+:root:has(#lab-dark-mode) {
+  --lab-ground: #0F172A;
+  --lab-ink: #F1F5F9;
+  --lab-muted: #CBD5E1;
+  --lab-surface: #172339;
+  --lab-control: #253650;
+  --lab-border: #42526B;
+  --lab-scheme: dark;
+}
+.stApp {
+  background: var(--lab-ground);
   color: var(--lab-ink);
-  color-scheme: light;
+  color-scheme: var(--lab-scheme);
 }
 #MainMenu, footer, [data-testid="stToolbarActions"], .stAppDeployButton { visibility: hidden; }
 .stApp button[aria-label="Collapse sidebar"],
 .stApp button[aria-label="Expand sidebar"] { visibility: visible; color: var(--lab-ink); }
-[data-testid="stHeader"] { background: #F8FAFC; color: var(--lab-ink); }
+[data-testid="stHeader"] { background: var(--lab-ground); color: var(--lab-ink); }
 [data-testid="stSidebar"] { background: var(--lab-surface); border-right: 1px solid var(--lab-border); }
 .stApp :is(h1,h2,h3,h4,label,p,small),
 .stApp [data-testid="stWidgetLabel"] *,
 .stApp [data-testid="stSidebar"] [data-baseweb="radio"] *,
-.stApp [data-testid="stSidebar"] [data-baseweb="checkbox"] * { color: var(--lab-ink); }
+.stApp [data-testid="stSidebar"] [data-baseweb="checkbox"] *,
+.stApp [data-testid="stSlider"] [role="slider"] + div { color: var(--lab-ink); }
 .stApp [data-testid="stCaptionContainer"] p { color: var(--lab-muted); }
 .stApp [data-baseweb="select"] > div,
 [data-baseweb="popover"] [role="listbox"],
-[data-baseweb="popover"] [role="option"] { background: #FFFFFF; color: #0F172A; }
-[data-baseweb="popover"] [role="option"]:is(:hover,[aria-selected="true"]) { background: #EAF2F8; }
+[data-baseweb="popover"] [role="option"] { background: var(--lab-surface); color: var(--lab-ink); }
+[data-baseweb="popover"] [role="option"]:is(:hover,[aria-selected="true"]) { background: var(--lab-control); }
 .stApp [data-baseweb="select"] :is(input,svg) { color: var(--lab-ink); }
-.stApp [data-baseweb="tag"] { background: #EAF2F8; color: #0F172A; }
-.stApp [data-baseweb="tag"] * { color: #0F172A; }
+.stApp [data-baseweb="tag"] { background: var(--lab-control); color: var(--lab-ink); }
+.stApp [data-baseweb="tag"] * { color: var(--lab-ink); }
+:root:has(#lab-dark-mode) .stApp .react-aria-ComboBox div:has(> input[role="combobox"]) {
+  background: var(--lab-control);
+  border-color: var(--lab-border);
+}
+:root:has(#lab-dark-mode) .stApp .react-aria-ComboBox :is(input,button,svg),
+.stApp button[aria-label="Collapse sidebar"] *,
+.stApp button[aria-label="Expand sidebar"] * { color: var(--lab-ink); }
+:root:has(#lab-dark-mode) .react-aria-ListBox,
+:root:has(#lab-dark-mode) .react-aria-ListBox [role="option"] {
+  background: var(--lab-surface);
+  color: var(--lab-ink);
+}
+:root:has(#lab-dark-mode) .react-aria-ListBox [role="option"]:is(:hover,[data-focused],[aria-selected="true"]) {
+  background: var(--lab-control);
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stSlider"] [data-baseweb="slider"] div {
+  color: var(--lab-ink);
+}
 [data-testid="stSidebar"] h2 { font-size: 1.12rem; }
 .block-container { padding: 2.6rem 2rem 1.8rem; max-width: 1800px; }
 .stApp h1 { font-size: clamp(1.65rem, 2.5vw, 2.3rem); letter-spacing: -.035em; }

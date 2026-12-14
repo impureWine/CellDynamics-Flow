@@ -56,6 +56,13 @@ def style(fig: go.Figure, height: int) -> go.Figure:
 
 def chart(fig: go.Figure, key: str, dataset: str) -> None:
     """Enable wheel zoom and keep the view while controls update a cohort."""
+    if st.session_state.get("dark_mode", False):
+        fig.update_layout(template="plotly_dark", paper_bgcolor="#172339",
+                          plot_bgcolor="#172339", font_color="#F1F5F9")
+        fig.update_xaxes(gridcolor="#334155", zerolinecolor="#64748B")
+        fig.update_yaxes(gridcolor="#334155", zerolinecolor="#64748B")
+        fig.update_annotations(bgcolor="#253650", bordercolor="#64748B",
+                               font_color="#F1F5F9")
     fig.update_layout(uirevision=dataset)
     st.plotly_chart(fig, key=key, theme=None, use_container_width=True,
                     config={"scrollZoom": True, "displaylogo": False})
@@ -69,7 +76,8 @@ def field_arrows(fig: go.Figure, grid: Payload, control: Payload | None) -> None
     if control and active.any():
         diff = np.hypot(u - np.ravel(control["u_grid"]), v - np.ravel(control["v_grid"]))
         changed = (diff >= np.quantile(diff[active], .85)) & (diff > 1e-7)
-    for mask, color in ((active & ~changed, "#516577"), (active & changed, "#F39DA0")):
+    neutral = "#B0C4D8" if st.session_state.get("dark_mode", False) else "#516577"
+    for mask, color in ((active & ~changed, neutral), (active & changed, "#F39DA0")):
         if mask.any():
             arrows = ff.create_quiver(x[mask], y[mask], u[mask], v[mask],
                                       scale=max(np.ptp(x), np.ptp(y)) / 28, arrow_scale=.32,
@@ -146,8 +154,10 @@ def main() -> None:
     """Render the dashboard and route controls to the selected dataset."""
     st.set_page_config(page_title="CellDynamics Flow", layout="wide", initial_sidebar_state="auto")
     css = (ROOT/"app/assets/clean_lab.css").read_text(encoding="utf-8")
-    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
     side = st.sidebar
+    dark_mode = side.toggle("深色模式", key="dark_mode")
+    theme_marker = '<span id="lab-dark-mode" hidden></span>' if dark_mode else ""
+    st.markdown(f"<style>{css}</style>{theme_marker}", unsafe_allow_html=True)
     side.header("Trajectory controls")
     dataset = side.selectbox("Dataset", ["train","test"],
                              format_func=lambda s: "Train" if s=="train" else "Cross-Batch Test")
