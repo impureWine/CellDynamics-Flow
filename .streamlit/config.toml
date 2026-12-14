@@ -7,3 +7,6 @@ textColor = "#0F172A"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+maxUploadSize = 64

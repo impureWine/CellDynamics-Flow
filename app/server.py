@@ -69,36 +69,52 @@ def health() -> Payload:
 @lru_cache(maxsize=2)
 def overview(dataset_name: str) -> Payload:
     """Return cell-aligned visualization arrays, topology and evaluation metrics."""
-    a = cohort(dataset_name)
+    return describe(cohort(dataset_name), network())
+
+
+def describe(a: ad.AnnData, model: DeepFateNet | None) -> Payload:
+    """Build dashboard data with optional predictions from a compatible model."""
     obs = a.obs
-    probs = a.obsm["fate_probs_pred"]
     dpt = obs["dpt_pseudotime"]
-    rho = spearmanr(dpt, obs["pseudotime_pred"]).statistic
-    f1 = f1_score(obs["lineage_fate"] == FATES[0], probs.argmax(1) == 0, zero_division=0)
-    model = network()
-    prediction = model.predict(a)
-    weights = prediction.attention.mean(0).numpy()
-    control = prediction_flow(a, prediction)
-    tf = [model.genes[i] for i in weights.argsort()[::-1] if model.genes[i] in TFS]
-    return dict(umap=a.obsm["X_umap"].tolist(), pseudotime=dpt.tolist(),
-                fate_probs=probs.tolist(), fates=list(FATES), entropy=obs.fate_entropy.tolist(),
-                cell_type=obs.cell_type.tolist(), lineage=obs.lineage_fate.tolist(),
+    grid = arrays(a.uns["streamline_grid"])
+    data = dict(umap=a.obsm["X_umap"].tolist(), pseudotime=dpt.tolist(), fate_probs=None,
+                fates=list(FATES), entropy=None, model_genes=[],
+                cell_type=obs.cell_type.tolist(), lineage=obs.lineage_fate.astype(object).fillna("Unassigned").tolist(),
                 genes=a.var_names.tolist(), paga_graph=arrays(a.uns["paga_graph"]),
-                streamline_grid=arrays(a.uns["streamline_grid"]),
-                control_grid=arrays(control.uns["streamline_grid"]),
-                drivers=list(a.uns["driver_genes"][:12]),
-                weights=a.uns["driver_gene_weights"][:12].tolist(), top_tf=tf[0] if tf else None,
-                spearman=float(rho) if np.isfinite(rho) else None, stem_f1=float(f1))
+                streamline_grid=grid, control_grid=grid, drivers=[], weights=[], top_tf=None,
+                spearman=None, stem_f1=None)
+    if model is not None:
+        prediction = model.predict(a)
+        weights = prediction.attention.mean(0).numpy()
+        control = prediction_flow(a, prediction)
+        tf = [model.genes[i] for i in weights.argsort()[::-1] if model.genes[i] in TFS]
+        rho = spearmanr(dpt, obs["pseudotime_pred"]).statistic
+        probs = a.obsm["fate_probs_pred"]
+        known = obs.lineage_fate.isin(FATES)
+        stem = obs.lineage_fate == FATES[0]
+        f1 = f1_score(stem[known], probs.argmax(1)[known] == 0, zero_division=0) if stem.any() else None
+        data.update(fate_probs=probs.tolist(), entropy=obs.fate_entropy.tolist(),
+                    model_genes=model.genes if stem.any() else [],
+                    control_grid=arrays(control.uns["streamline_grid"]),
+                    drivers=list(a.uns["driver_genes"][:12]),
+                    weights=a.uns["driver_gene_weights"][:12].tolist(),
+                    top_tf=tf[0] if tf else None, stem_f1=f1,
+                    spearman=float(rho) if np.isfinite(rho) else None)
+    return data
 
 
 @app.post("/api/v1/trajectory/{dataset_name}/perturb")
 def perturb(dataset_name: str, request: Perturbation) -> Payload:
     """Return paired stem-cell probability shifts and matched latent-space fields."""
-    a = cohort(dataset_name)
-    if request.gene_name not in a.var_names or request.gene_name not in network().genes:
+    return describe_perturbation(cohort(dataset_name), network(), request)
+
+
+def describe_perturbation(a: ad.AnnData, model: DeepFateNet, request: Perturbation) -> Payload:
+    """Run one perturbation and serialize its paired comparison."""
+    if request.gene_name not in a.var_names or request.gene_name not in model.genes:
         raise HTTPException(404, "Unknown model feature.")
     scale = 0.0 if request.mode == "knockout" else 3.0
-    result = simulate_gene_perturbation(network(), a, request.gene_name, scale)
+    result = simulate_gene_perturbation(model, a, request.gene_name, scale)
     return dict(fates=list(FATES), delta=result.uns["perturbation"]["delta_mean_fate_probs"].tolist(),
                 streamline_grid=arrays(result.uns["streamline_grid_pert"]),
                 control_grid=arrays(result.uns["streamline_grid_control"]))
@@ -106,12 +122,16 @@ def perturb(dataset_name: str, request: Perturbation) -> Payload:
 
 @app.get("/api/v1/trajectory/{dataset_name}/gene_trend/{gene_name}")
 def gene_trend(dataset_name: str, gene_name: str) -> Payload:
+    """Return expression and fitted branch trends for a bundled cohort."""
+    return describe_trend(cohort(dataset_name), gene_name)
+
+
+def describe_trend(a: ad.AnnData, gene_name: str) -> Payload:
     """Fit branchwise cubic mean curves with pointwise 95% OLS intervals.
 
     Each fit includes the shared stem compartment and one annotated lineage.
     Predictions are restricted to the observed pseudotime range of that path.
     """
-    a = cohort(dataset_name)
     if gene_name not in a.var_names:
         raise HTTPException(404, "Unknown gene.")
     x = a[:, gene_name].X
