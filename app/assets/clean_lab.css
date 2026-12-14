@@ -63,6 +63,44 @@
 :root:has(#lab-dark-mode) .stApp [data-testid="stSlider"] [data-baseweb="slider"] div {
   color: var(--lab-ink);
 }
+:root:has(#lab-dark-mode) .stApp :is([data-testid="stForm"], [data-testid="stFileUploaderDropzone"]) {
+  background: var(--lab-surface);
+  border-color: var(--lab-border);
+  color: var(--lab-ink);
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stFileUploader"] :is(small,svg),
+:root:has(#lab-dark-mode) .stApp [data-testid="stFileUploaderDropzone"] span,
+:root:has(#lab-dark-mode) .stApp [data-testid="stTooltipHoverTarget"] svg {
+  color: var(--lab-muted);
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stSidebar"] button:is(
+  [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"]
+) {
+  background: var(--lab-control);
+  border-color: var(--lab-border);
+  color: var(--lab-ink);
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stSidebar"] button:is(
+  [data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"]
+):is(:hover,:focus-visible) {
+  border-color: #95BCE5;
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stAlertContainer"] {
+  --lab-alert-ink: #DBEAFE;
+  background: #1D3552;
+  color: var(--lab-alert-ink);
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) {
+  --lab-alert-ink: #FDE68A;
+  background: #3D2E18;
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) {
+  --lab-alert-ink: #FECACA;
+  background: #462538;
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stAlertContainer"] :is([data-testid^="stAlertContent"],p,svg) {
+  color: var(--lab-alert-ink);
+}
 [data-testid="stSidebar"] h2 { font-size: 1.12rem; }
 .block-container { padding: 2.6rem 2rem 1.8rem; max-width: 1800px; }
 .stApp h1 { font-size: clamp(1.65rem, 2.5vw, 2.3rem); letter-spacing: -.035em; }

@@ -184,13 +184,12 @@ def uploaded_dataset() -> str | None:
         upload = st.file_uploader("上传 AnnData", type=["h5ad"],
                                   help=f"上限 {MAX_UPLOAD_MB} MB。需包含原始计数、cell_type，以及 HSC / CD34 或根细胞索引。")
         run = st.form_submit_button("处理数据")
-    if run:
+    if run and upload is None:
+        st.sidebar.warning("请先选择一个 .h5ad 文件。")
+    if run and upload is not None:
         st.session_state.pop("uploaded_cohort", None)
         st.session_state.pop("upload_id", None)
         st.session_state.pop("uploaded_perturbation", None)
-        if upload is None:
-            st.sidebar.warning("请先选择一个 .h5ad 文件。")
-            return None
         try:
             with st.spinner("正在计算上传数据的轨迹和速度场…"):
                 contents = upload.getvalue()
@@ -210,7 +209,10 @@ def uploaded_dataset() -> str | None:
             st.rerun()
         st.sidebar.caption(st.session_state["uploaded_cohort"].model_note)
         return st.session_state["upload_id"]
-    st.info("选择 AnnData 文件后，点击「处理数据」开始分析。")
+    with st.container(border=True):
+        st.subheader("分析自己的 AnnData 数据")
+        st.write("在左侧选择一个 .h5ad 文件，然后点击「处理数据」。")
+        st.caption("文件上限 64 MB。请提供原始计数、细胞类型，以及 HSC / CD34 或根细胞索引。")
     return None
 
 
@@ -223,6 +225,7 @@ def main() -> None:
     theme_marker = '<span id="lab-dark-mode" hidden></span>' if dark_mode else ""
     st.markdown(f"<style>{css}</style>{theme_marker}", unsafe_allow_html=True)
     side.header("Trajectory controls")
+    st.title("CellDynamics Flow")
     labels = {"train":"Train","test":"Cross-Batch Test","upload":"上传自己的数据"}
     dataset = side.selectbox("Dataset", list(labels), format_func=labels.__getitem__)
     if dataset == "upload":
@@ -263,7 +266,6 @@ def main() -> None:
         pert = fetch(source,dataset,"perturb",gene,mode) if mode else None
     else:
         side.caption("当前数据无法运行基因扰动。")
-    st.title("CellDynamics Flow")
     cards = [("Total cells",f"{len(data['umap']):,}"),
              ("Pseudotime · Spearman ρ",f"{data['spearman']:.3f}" if data['spearman'] is not None else "—"),
              ("Stem / progenitor · F1", f"{data['stem_f1']:.3f}" if data["stem_f1"] is not None else "—"),
