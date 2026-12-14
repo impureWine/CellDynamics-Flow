@@ -39,9 +39,15 @@
 .stApp [data-baseweb="select"] :is(input,svg) { color: var(--lab-ink); }
 .stApp [data-baseweb="tag"] { background: var(--lab-control); color: var(--lab-ink); }
 .stApp [data-baseweb="tag"] * { color: var(--lab-ink); }
-:root:has(#lab-dark-mode) .stApp .react-aria-ComboBox div:has(> input[role="combobox"]) {
+:root:has(#lab-dark-mode) .stApp .react-aria-ComboBox > :is([role="group"], div:has(> input[role="combobox"])) {
   background: var(--lab-control);
   border-color: var(--lab-border);
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stMultiSelect"] .react-aria-ComboBox [role="group"] div:has(> input[role="combobox"]) {
+  background: transparent;
+}
+:root:has(#lab-dark-mode) .stApp [data-testid="stMultiSelect"] .react-aria-ComboBox > [role="group"]:focus-within {
+  border-color: #95BCE5;
 }
 :root:has(#lab-dark-mode) .stApp .react-aria-ComboBox :is(input,button,svg),
 .stApp button[aria-label="Collapse sidebar"] *,
