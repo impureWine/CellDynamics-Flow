@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir --only-binary=:all: torch --index-url https://dow
 COPY config/ config/
 COPY src/ src/
 COPY app/ app/
+COPY .streamlit/ .streamlit/
 RUN python -m src.data_pipeline --mode synthetic && python -m src.trajectory_analysis && python -m src.models.deep_dynamics
 EXPOSE 8000 8501
 CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8000"]

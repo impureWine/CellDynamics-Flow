@@ -185,6 +185,20 @@ class DeepFateNet(nn.Module):
         return model.eval()
 
 
+def prediction_flow(adata: ad.AnnData, prediction: Prediction) -> ad.AnnData:
+    """Interpolate predicted developmental flow in the cohort's fixed UMAP frame."""
+    from ..trajectory_analysis import compute_velocity_streamlines
+
+    field = ad.AnnData(shape=(adata.n_obs, 0))
+    field.obsm["X_umap"] = adata.obsm["X_umap"]
+    field.obs["dpt_pseudotime"] = prediction.time.numpy()
+    neighbors = adata.uns.get("neighbors", {}).get("params", {}).get("n_neighbors", 20)
+    k = min(neighbors, adata.n_obs - 1)
+    graph = kneighbors_graph(prediction.latent.numpy(), k, include_self=False)
+    field.obsp["connectivities"] = graph.maximum(graph.T)
+    return compute_velocity_streamlines(field)
+
+
 def simulate_gene_perturbation(model: DeepFateNet, adata: ad.AnnData, gene_name: str,
                                fold_change: float = 0.0) -> ad.AnnData:
     """Compare control and perturbed predictions on the original UMAP coordinates.
@@ -199,23 +213,14 @@ def simulate_gene_perturbation(model: DeepFateNet, adata: ad.AnnData, gene_name:
         Cohort copy with matched control and perturbed fields, perturbed predictions
         and mean paired probability shifts for stem/progenitor cells in FATES order.
     """
-    from ..trajectory_analysis import compute_velocity_streamlines
-
     stem = np.asarray(adata.obs["lineage_fate"] == FATES[0])
     if not stem.any() or adata.n_obs < 2:
         raise ValueError("Perturbation requires stem/progenitor cells and at least two cells.")
     control = model.predict(adata)
     pert = model.predict(adata, gene_name, fold_change)
     result = adata.copy()
-    k = min(adata.uns.get("neighbors", {}).get("params", {}).get("n_neighbors", 20),
-            adata.n_obs - 1)
     for suffix, out in (("control", control), ("pert", pert)):
-        field = ad.AnnData(shape=(adata.n_obs, 0))
-        field.obsm["X_umap"] = adata.obsm["X_umap"]
-        field.obs["dpt_pseudotime"] = out.time.numpy()
-        graph = kneighbors_graph(out.latent.numpy(), k, include_self=False)
-        field.obsp["connectivities"] = graph.maximum(graph.T)
-        compute_velocity_streamlines(field)
+        field = prediction_flow(adata, out)
         result.obsm[f"velocity_umap_{suffix}"] = field.obsm["velocity_umap"]
         result.uns[f"streamline_grid_{suffix}"] = field.uns["streamline_grid"]
         result.obs[f"pseudotime_pred_{suffix}"] = out.time.numpy()

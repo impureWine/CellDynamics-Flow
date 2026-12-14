@@ -14,7 +14,7 @@ from sklearn.metrics import f1_score
 
 from src.config_schema import ROOT
 from src.data_pipeline import FATES
-from src.models.deep_dynamics import DeepFateNet, simulate_gene_perturbation
+from src.models.deep_dynamics import DeepFateNet, prediction_flow, simulate_gene_perturbation
 
 app = FastAPI(title="CellDynamics Flow", version="1.0")
 DATA = ROOT / "data/processed"
@@ -76,13 +76,16 @@ def overview(dataset_name: str) -> Payload:
     rho = spearmanr(dpt, obs["pseudotime_pred"]).statistic
     f1 = f1_score(obs["lineage_fate"] == FATES[0], probs.argmax(1) == 0, zero_division=0)
     model = network()
-    weights = model.predict(a).attention.mean(0).numpy()
+    prediction = model.predict(a)
+    weights = prediction.attention.mean(0).numpy()
+    control = prediction_flow(a, prediction)
     tf = [model.genes[i] for i in weights.argsort()[::-1] if model.genes[i] in TFS]
     return dict(umap=a.obsm["X_umap"].tolist(), pseudotime=dpt.tolist(),
                 fate_probs=probs.tolist(), fates=list(FATES), entropy=obs.fate_entropy.tolist(),
                 cell_type=obs.cell_type.tolist(), lineage=obs.lineage_fate.tolist(),
                 genes=a.var_names.tolist(), paga_graph=arrays(a.uns["paga_graph"]),
                 streamline_grid=arrays(a.uns["streamline_grid"]),
+                control_grid=arrays(control.uns["streamline_grid"]),
                 drivers=list(a.uns["driver_genes"][:12]),
                 weights=a.uns["driver_gene_weights"][:12].tolist(), top_tf=tf[0] if tf else None,
                 spearman=float(rho) if np.isfinite(rho) else None, stem_f1=float(f1))

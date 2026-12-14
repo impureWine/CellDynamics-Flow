@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.error import URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -44,10 +45,20 @@ def fetch(source: str, dataset: str, action: str, gene: str = "", mode: str = ""
 
 def style(fig: go.Figure, height: int) -> go.Figure:
     """Apply shared chart spacing and laboratory palette."""
-    fig.update_layout(template="plotly_white", height=height, margin=dict(l=8,r=12,t=12,b=10),
-                      font=dict(family="Inter, sans-serif", size=11, color="#334155"),
-                      legend=dict(orientation="h", y=-.14, font_size=10))
+    fig.update_layout(template="plotly_white", height=height, paper_bgcolor="#FFFFFF",
+                      plot_bgcolor="#FFFFFF", margin=dict(l=12,r=16,t=14,b=12),
+                      font=dict(family="Inter, sans-serif", size=12, color="#0F172A"),
+                      legend=dict(orientation="h", y=1.03, yanchor="bottom", font_size=11))
+    fig.update_xaxes(automargin=True, gridcolor="#E2E8F0")
+    fig.update_yaxes(automargin=True, gridcolor="#E2E8F0")
     return fig
+
+
+def chart(fig: go.Figure, key: str, dataset: str) -> None:
+    """Enable wheel zoom and keep the view while controls update a cohort."""
+    fig.update_layout(uirevision=dataset)
+    st.plotly_chart(fig, key=key, theme=None, use_container_width=True,
+                    config={"scrollZoom": True, "displaylogo": False})
 
 
 def field_arrows(fig: go.Figure, grid: Payload, control: Payload | None) -> None:
@@ -106,10 +117,10 @@ def manifold(data: Payload, window: tuple[float, float], coloring: str, expr: li
             fig.add_annotation(x=x,y=y,text=label,showarrow=False,bgcolor="#F8FAFC",
                                bordercolor="white",borderwidth=2,font_size=10)
     if flow:
-        field_arrows(fig, (pert or data)["streamline_grid"], pert and pert["control_grid"])
+        grid = pert["streamline_grid"] if pert else data["control_grid"]
+        field_arrows(fig, grid, pert and pert["control_grid"])
     fig.update_xaxes(title="UMAP 1", showgrid=False, zeroline=False)
     fig.update_yaxes(title="UMAP 2", showgrid=False, zeroline=False, scaleanchor="x")
-    fig.update_layout(uirevision="trajectory")
     return style(fig, 530)
 
 
@@ -128,12 +139,12 @@ def trends(selected: list[str], source: str, dataset: str) -> go.Figure:
                             line=dict(color=color,width=2,dash=["solid","dash","dot","dashdot"][n%4]))
     fig.update_xaxes(title="DPT", range=[0,1])
     fig.update_yaxes(title="Log-normalized expression")
-    return style(fig, 300)
+    return style(fig, 365)
 
 
 def main() -> None:
     """Render the dashboard and route controls to the selected dataset."""
-    st.set_page_config(page_title="CellDynamics Flow", layout="wide")
+    st.set_page_config(page_title="CellDynamics Flow", layout="wide", initial_sidebar_state="auto")
     css = (ROOT/"app/assets/clean_lab.css").read_text(encoding="utf-8")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
     side = st.sidebar
@@ -143,7 +154,12 @@ def main() -> None:
     local = (ROOT/f"data/processed/hema_{dataset}.h5ad").is_file()
     source = side.radio("Data source", ["Local","API"], horizontal=True,
                         index=0 if local and not os.getenv("CELLFLOW_API_URL") else 1)
-    data = fetch(source,dataset,"overview")
+    try:
+        data = fetch(source,dataset,"overview")
+    except (OSError, URLError) as error:
+        st.error(f"Could not load {dataset} from {source}. Check the selected data source.")
+        st.caption(str(error))
+        return
     genes = list(dict.fromkeys([g for g in PRIORITY if g in data["genes"]] + data["genes"]))
     coloring = side.selectbox("Cell color", ["DPT","Lineage fate","Fate entropy","Gene expression"])
     expr = []
@@ -164,23 +180,29 @@ def main() -> None:
              ("Pseudotime · Spearman ρ",f"{data['spearman']:.3f}" if data['spearman'] is not None else "—"),
              ("Stem / progenitor · F1", f"{data['stem_f1']:.3f}"),("Top driver TF",data["top_tf"] or "—")]
     for col,(label,value) in zip(st.columns(4), cards):
-        col.markdown(f'<div class="clean-card"><span>{label}</span><strong>{value}</strong></div>',
+        col.markdown(f'<div class="clean-card"><span>{label}</span><strong translate="no">{value}</strong></div>',
                      unsafe_allow_html=True)
     with st.container(border=True):
         window = st.slider("Developmental Pseudotime Window (t)",0.0,1.0,(0.0,1.0),step=0.02)
     left,right = st.columns([.55,.45])
     with left.container(border=True):
         st.subheader("Hematopoietic trajectory")
-        st.plotly_chart(manifold(data,window,coloring,expr,paga,flow,pert),use_container_width=True)
+        chart(manifold(data,window,coloring,expr,paga,flow,pert), "trajectory", dataset)
         count = np.count_nonzero((np.asarray(data["pseudotime"])>=window[0]) &
                                  (np.asarray(data["pseudotime"])<=window[1]))
-        st.caption(f"{count:,} cells in window" + (" · Coral arrows mark the largest vector changes." if pert and flow else ""))
+        flow_note = ""
+        if flow:
+            flow_note = (" · Coral arrows mark the largest changes from the matched control."
+                         if pert else " · Wildtype model flow")
+        st.caption(f"{count:,} cells in window{flow_note}")
     with right.container(border=True):
         st.subheader("Branch-specific transcription")
         selected = st.multiselect("Trend genes",genes,default=[g for g in ("GATA1","SPI1","CD34") if g in genes])
         if selected:
-            st.plotly_chart(trends(selected,source,dataset),use_container_width=True)
+            chart(trends(selected,source,dataset), "trends", dataset)
             st.caption("Shared stem cells enter each branch fit. Shading shows pointwise 95% confidence intervals.")
+        else:
+            st.info("Select genes to display their branch trends.")
     with right.container(border=True):
         st.subheader("Fate shift & gene attention")
         a,b = st.columns(2)
@@ -188,12 +210,14 @@ def main() -> None:
         bound = max(np.max(np.abs(delta))*1.12,.001)
         butterfly = go.Figure(go.Bar(x=delta,y=["Stem","Erythroid","Myeloid","Lymphoid"],
                                       orientation="h",marker_color=PALETTE))
-        butterfly.update_xaxes(title="Delta Fate Probability %",range=[-bound,bound],zeroline=True)
-        a.plotly_chart(style(butterfly,260),use_container_width=True)
+        butterfly.update_xaxes(title="Fate shift (percentage points)",range=[-bound,bound],zeroline=True)
+        with a:
+            chart(style(butterfly,260), "fate_shift", dataset)
         ranking = go.Figure(go.Bar(y=data["drivers"][::-1],x=data["weights"][::-1],
                                    orientation="h",marker_color="#95BCE5"))
         ranking.update_xaxes(title="Mean gate weight")
-        b.plotly_chart(style(ranking,260),use_container_width=True)
+        with b:
+            chart(style(ranking,300), "gene_attention", dataset)
         st.caption("Shift in stem/progenitor cells · Top 12 genes by mean attention")
 
 
